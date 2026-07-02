@@ -14,8 +14,10 @@ class _LandingPageState extends State<LandingPage> {
   // INISIALISASI GLOBAL KEY UNTUK AUTO SCROLL
   final GlobalKey _berandaKey = GlobalKey();
   final GlobalKey _tentangKey = GlobalKey();
+  final GlobalKey _visiMisiKey = GlobalKey();
   final GlobalKey _programKey = GlobalKey();
   final GlobalKey _fasilitasKey = GlobalKey();
+  final GlobalKey _alurPendaftaranKey = GlobalKey();
   final GlobalKey _galeriKey = GlobalKey();
 
   @override
@@ -25,16 +27,20 @@ class _LandingPageState extends State<LandingPage> {
       desktopBody: DesktopLandingView(
         berandaKey: _berandaKey,
         tentangKey: _tentangKey,
+        visiMisiKey: _visiMisiKey,
         programKey: _programKey,
         fasilitasKey: _fasilitasKey,
+        alurPendaftaranKey: _alurPendaftaranKey,
         galeriKey: _galeriKey,
       ),
       // FIX ERROR: Oper semua parameter key yang dibutuhkan ke Mobile View
       mobileBody: MobileLandingView(
         berandaKey: _berandaKey,
         tentangKey: _tentangKey,
+        visiMisiKey: _visiMisiKey,
         programKey: _programKey,
         fasilitasKey: _fasilitasKey,
+        alurPendaftaranKey: _alurPendaftaranKey,
         galeriKey: _galeriKey,
       ),
     );
