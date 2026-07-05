@@ -22,6 +22,8 @@ class _FormulirPageState extends State<FormulirPage> {
   bool _isSubmitting = false;
 
   List<String> _uploadedBerkasTypes = [];
+  Map<String, String> _berkasStatuses = {};
+  Map<String, String> _berkasNotes = {};
 
   // Step 1: Mahasantri
   final _namaController = TextEditingController();
@@ -60,10 +62,78 @@ class _FormulirPageState extends State<FormulirPage> {
     _loadDraftData();
   }
 
+  Widget _buildRevisionView() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Card(
+            color: Colors.red.shade50,
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.red.shade200)),
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Row(
+                children: [
+                  Icon(Icons.gpp_bad_rounded, color: Colors.red.shade700, size: 28),
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Mode Perbaikan Berkas', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.black87)),
+                        SizedBox(height: 4),
+                        Text('Silakan unggah ulang hanya dokumen yang bermasalah di bawah ini sesuai instruksi panitia.', style: TextStyle(fontSize: 13, color: Colors.black54)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          const Text('BERKAS YANG HARUS DIPERBAIKI:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.black54, letterSpacing: 1)),
+          const SizedBox(height: 12),
+          
+          // FILTER TOMBOL: Hanya render berkas yang statusnya ditolak oleh panitia bray!
+          if (_berkasStatuses['KTP'] == 'ditolak')
+            _buildResponsiveUploadTile('Scan KTP Asli Santri / Wali (PDF)', 'KTP', _fileKtp, () async { final f = await _pickDocumentFile(isImageOnly: false); if (f != null) setState(() => _fileKtp = f); }, () => setState(() => _fileKtp = null)),
+            
+          if (_berkasStatuses['KK'] == 'ditolak')
+            _buildResponsiveUploadTile('Scan Kartu Keluarga (KK) Asli (PDF)', 'KK', _fileKk, () async { final f = await _pickDocumentFile(isImageOnly: false); if (f != null) setState(() => _fileKk = f); }, () => setState(() => _fileKk = null)),
+            
+          if (_berkasStatuses['Ijazah'] == 'ditolak')
+            _buildResponsiveUploadTile('Scan Ijazah Terakhir / SKL (PDF)', 'Ijazah', _fileIjazah, () async { final f = await _pickDocumentFile(isImageOnly: false); if (f != null) setState(() => _fileIjazah = f); }, () => setState(() => _fileIjazah = null)),
+            
+          if (_berkasStatuses['Surat Izin Orangtua'] == 'ditolak')
+            _buildResponsiveUploadTile('Surat Izin Orangtua Bermaterai (PDF)', 'Surat Izin Orangtua', _fileSuratIzin, () async { final f = await _pickDocumentFile(isImageOnly: false); if (f != null) setState(() => _fileSuratIzin = f); }, () => setState(() => _fileSuratIzin = null)),
+            
+          if (_berkasStatuses['Pas Foto'] == 'ditolak')
+            _buildResponsiveUploadTile('Pas Foto 3x4 (Format JPG/JPEG/PNG)', 'Pas Foto', _fileFoto, () async { final f = await _pickDocumentFile(isImageOnly: true); if (f != null) setState(() => _fileFoto = f); }, () => setState(() => _fileFoto = null)),
+            
+          const SizedBox(height: 32),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _submitRevisionData,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green.shade700,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              child: const Text('Kirim Perbaikan Berkas', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // FIX SINKRONISASI: Memuat data dari draft lokal SharedPreferences & list status berkas dari API
   // FIX MUTLAK PREFILL: Mengambil data langsung dari JSON Laravel jika draft lokal kosong
   // GANTI FUNGSI LOAD DRAFT JADI SUPER SIMPEL & PASTI ADA INI:
-  Future<void> _loadDraftData() async {
+ Future<void> _loadDraftData() async {
     final prefs = await SharedPreferences.getInstance();
     
     // 1. Load draft lokal dulu seperti biasa
@@ -86,38 +156,53 @@ class _FormulirPageState extends State<FormulirPage> {
       _alamatIbuController.text = prefs.getString('draft_alamat_ibu') ?? '';
     });
 
-    // 2. KUNCI MATI: Jika ada data titipan dari Dashboard, langsung paksa isi ke form!
-    if (widget.initialData != null) {
-      final d = widget.initialData!;
-      setState(() {
-        if (_nikController.text.isEmpty) _nikController.text = d['nik'] ?? '';
-        if (_nisnController.text.isEmpty) _nisnController.text = d['nisn'] ?? '';
-        if (_tempatLahirController.text.isEmpty) _tempatLahirController.text = d['tempat_lahir'] ?? '';
-        if (_alamatController.text.isEmpty) _alamatController.text = d['alamat'] ?? '';
-        if (_tanggalLahir == null && d['tanggal_lahir'] != null) {
-          _tanggalLahir = DateTime.tryParse(d['tanggal_lahir'].toString());
-        }
-        
-        if (_namaAyahController.text.isEmpty) _namaAyahController.text = d['nama_ayah'] ?? '';
-        if (_pekerjaanAyahController.text.isEmpty) _pekerjaanAyahController.text = d['pekerjaan_ayah'] ?? '';
-        if (_waAyahController.text.isEmpty) _waAyahController.text = d['no_wa_ayah'] ?? '';
-        if (_alamatAyahController.text.isEmpty) _alamatAyahController.text = d['alamat_ayah'] ?? '';
-
-        if (_namaIbuController.text.isEmpty) _namaIbuController.text = d['nama_ibu'] ?? '';
-        if (_pekerjaanIbuController.text.isEmpty) _pekerjaanIbuController.text = d['pekerjaan_ibu'] ?? '';
-        if (_waIbuController.text.isEmpty) _waIbuController.text = d['no_wa_ibu'] ?? '';
-        if (_alamatIbuController.text.isEmpty) _alamatIbuController.text = d['alamat_alamat_ibu'] ?? '';
-      });
-    }
-
     try {
       final statusModel = await _apiService.getStatusPendaftaran();
+      final m = statusModel.mahasantri;
+      
+      // AUTO PREFILL: Masukkan data server ke controller background bray
+      if (m != null) {
+        setState(() {
+          if (_nikController.text.isEmpty) _nikController.text = m.nik ?? '';
+          if (_nisnController.text.isEmpty) _nisnController.text = m.nisn ?? '';
+          if (_tempatLahirController.text.isEmpty) _tempatLahirController.text = m.tempatLahir ?? '';
+          if (_alamatController.text.isEmpty) _alamatController.text = m.alamat ?? '';
+          if (_tanggalLahir == null && m.tanggalLahir != null) {
+            _tanggalLahir = DateTime.tryParse(m.tanggalLahir!);
+          }
+
+          if (m.orangtua != null && m.orangtua!.isNotEmpty) {
+            for (var ortu in m.orangtua!) {
+              String tipe = ortu['tipe_hubungan'] ?? '';
+              if (tipe == 'Ayah') {
+                if (_namaAyahController.text.isEmpty) _namaAyahController.text = ortu['nama_lengkap'] ?? '';
+                if (_pekerjaanAyahController.text.isEmpty) _pekerjaanAyahController.text = ortu['pekerjaan'] ?? '';
+                if (_waAyahController.text.isEmpty) _waAyahController.text = ortu['no_wa'] ?? '';
+                if (_alamatAyahController.text.isEmpty) _alamatAyahController.text = ortu['alamat'] ?? '';
+              } else if (tipe == 'Ibu') {
+                if (_namaIbuController.text.isEmpty) _namaIbuController.text = ortu['nama_lengkap'] ?? '';
+                if (_pekerjaanIbuController.text.isEmpty) _pekerjaanIbuController.text = ortu['pekerjaan'] ?? '';
+                if (_waIbuController.text.isEmpty) _waIbuController.text = ortu['no_wa'] ?? '';
+                if (_alamatIbuController.text.isEmpty) _alamatIbuController.text = ortu['alamat'] ?? '';
+              }
+            }
+          }
+        });
+      }
+
       if (statusModel.berkas.isNotEmpty) {
         setState(() {
           _uploadedBerkasTypes = statusModel.berkas
-              .where((b) => b.fileAvailable)
+              .where((b) => b.fileAvailable && b.statusVerifikasi != 'ditolak')
               .map((b) => b.tipeBerkas ?? '')
               .toList();
+
+          for (var b in statusModel.berkas) {
+            if (b.tipeBerkas != null) {
+              _berkasStatuses[b.tipeBerkas!] = b.statusVerifikasi ?? '';
+              _berkasNotes[b.tipeBerkas!] = b.catatanRevisi ?? '';
+            }
+          }
         });
       }
     } catch (_) {}
@@ -247,8 +332,8 @@ class _FormulirPageState extends State<FormulirPage> {
     }
   }
 
-  Future<void> _submitWizardData() async {
-    if (!_validateCurrentStep()) return;
+  Future<void> _submitWizardData({bool bypassValidation = false}) async {
+    if (!bypassValidation && !_validateCurrentStep()) return;
     setState(() => _isSubmitting = true);
 
     try {
@@ -313,42 +398,72 @@ class _FormulirPageState extends State<FormulirPage> {
 
       await _apiService.submitPendaftaran(formData);
       await _clearDraftData();
-
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(backgroundColor: Colors.green, content: Text('Pendaftaran Anda berhasil disimpan ke database Ma\'had.')));
+        // MEMANUSIAKAN: Menghapus kata "database Ma'had" bray
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(backgroundColor: Colors.green, content: Text('Data pendaftaran Anda berhasil disimpan dan dikirim ke panitia seleksi.')));
         Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
         if (e is dio_form.DioException && e.response != null) {
-          final serverMessage = e.response?.data['message'] ?? e.response?.data['errors']?.toString();
-          _showErrorAlert('Ditolak Laravel: $serverMessage');
+          final serverMessage = e.response?.data['message'] ?? 'Data tidak valid.';
+          // MEMANUSIAKAN: Menghapus kata "Ditolak Laravel" bray
+          _showErrorAlert('Gagal mengirim berkas: $serverMessage');
         } else {
-          _showErrorAlert('Kandaskan Pengiriman: ${e.toString()}');
+          // MEMANUSIAKAN: Menghapus kata "Kandaskan Pengiriman" bray
+          _showErrorAlert('Terjadi gangguan koneksi internet. Silakan coba kirim ulang beberapa saat lagi.');
         }
       }
-    } finally {
-      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
+  Future<void> _submitRevisionData() async {
+    if (_berkasStatuses['KTP'] == 'ditolak' && _fileKtp == null) {
+      _showErrorAlert('Berkas Scan KTP wajib diunggah ulang!'); return;
+    }
+    if (_berkasStatuses['KK'] == 'ditolak' && _fileKk == null) {
+      _showErrorAlert('Berkas Scan Kartu Keluarga (KK) wajib diunggah ulang!'); return;
+    }
+    if (_berkasStatuses['Ijazah'] == 'ditolak' && _fileIjazah == null) {
+      _showErrorAlert('Berkas Scan Ijazah wajib diunggah ulang!'); return;
+    }
+    if (_berkasStatuses['Surat Izin Orangtua'] == 'ditolak' && _fileSuratIzin == null) {
+      _showErrorAlert('Surat Izin Orangtua wajib diunggah ulang!'); return;
+    }
+    if (_berkasStatuses['Pas Foto'] == 'ditolak' && _fileFoto == null) {
+      _showErrorAlert('Pas Foto wajib diunggah ulang!'); return;
+    }
+
+    // Kirim data langsung bypass form wizard
+    _submitWizardData(bypassValidation: true);
+  }
+
   @override
+ @override
   Widget build(BuildContext context) {
     bool isMobile = MediaQuery.of(context).size.width < 750;
+    // Cek apakah masuk mode revisi berkas bray
+    bool isRevisionMode = _berkasStatuses.values.contains('ditolak');
 
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 1,
-        title: const Text('Form Pendaftaran Beasiswa 100%', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 15)),
+        title: Text(
+          isRevisionMode ? 'Perbaikan Berkas Pendaftaran' : 'Form Pendaftaran Beasiswa 100%', 
+          style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 15)
+        ),
         leading: IconButton(icon: const Icon(Icons.close, color: Colors.black87), onPressed: () => Navigator.pop(context)),
       ),
       body: _isSubmitting 
         ? const Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [CircularProgressIndicator(color: Colors.green), SizedBox(height: 16), Text('Sedang mengunggah berkas dokumen...', style: TextStyle(fontWeight: FontWeight.w500))]))
-        : Form(
-            key: _formKey,
-            child: Stepper(
+        : isRevisionMode 
+            ? _buildRevisionView() // JIKA REVISI: Tampilkan view ringkas tanpa stepper bray!
+            : Form(
+                key: _formKey,
+                child: Stepper(
+                  // ... sisa widget Stepper bawaan ke bawah biarkan utuh ...
               type: isMobile ? StepperType.vertical : StepperType.horizontal,
               currentStep: _currentStep,
               onStepContinue: () {
@@ -468,11 +583,12 @@ class _FormulirPageState extends State<FormulirPage> {
       children: [
         const Text('Unggah Berkas Persyaratan (Sesuai Kriteria Ekstensi, Maks 4MB)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
         const SizedBox(height: 16),
-        _buildResponsiveUploadTile('Scan KTP Asli Santri / Wali (PDF)', _fileKtp, _uploadedBerkasTypes.contains('KTP'), () async { final f = await _pickDocumentFile(isImageOnly: false); if (f != null) setState(() => _fileKtp = f); }, () => setState(() => _fileKtp = null)),
-        _buildResponsiveUploadTile('Scan Kartu Keluarga (KK) Asli (PDF)', _fileKk, _uploadedBerkasTypes.contains('KK'), () async { final f = await _pickDocumentFile(isImageOnly: false); if (f != null) setState(() => _fileKk = f); }, () => setState(() => _fileKk = null)),
-        _buildResponsiveUploadTile('Scan Ijazah Terakhir / SKL (PDF)', _fileIjazah, _uploadedBerkasTypes.contains('Ijazah'), () async { final f = await _pickDocumentFile(isImageOnly: false); if (f != null) setState(() => _fileIjazah = f); }, () => setState(() => _fileIjazah = null)),
-        _buildResponsiveUploadTile('Surat Izin Orangtua Bermaterai (PDF)', _fileSuratIzin, _uploadedBerkasTypes.contains('Surat Izin Orangtua'), () async { final f = await _pickDocumentFile(isImageOnly: false); if (f != null) setState(() => _fileSuratIzin = f); }, () => setState(() => _fileSuratIzin = null)),
-        _buildResponsiveUploadTile('Pas Foto 3x4 (Format JPG/JPEG/PNG)', _fileFoto, _uploadedBerkasTypes.contains('Pas Foto'), () async { final f = await _pickDocumentFile(isImageOnly: true); if (f != null) setState(() => _fileFoto = f); }, () => setState(() => _fileFoto = null)),
+        // Ubah parameter pemanggilannya menjadi seperti ini bray:
+        _buildResponsiveUploadTile('Scan KTP Asli Santri (PDF)', 'KTP', _fileKtp, () async { final f = await _pickDocumentFile(isImageOnly: false); if (f != null) setState(() => _fileKtp = f); }, () => setState(() => _fileKtp = null)),
+        _buildResponsiveUploadTile('Scan Kartu Keluarga (KK) Asli (PDF)', 'KK', _fileKk, () async { final f = await _pickDocumentFile(isImageOnly: false); if (f != null) setState(() => _fileKk = f); }, () => setState(() => _fileKk = null)),
+        _buildResponsiveUploadTile('Scan Ijazah Terakhir / SKL (PDF)', 'Ijazah', _fileIjazah, () async { final f = await _pickDocumentFile(isImageOnly: false); if (f != null) setState(() => _fileIjazah = f); }, () => setState(() => _fileIjazah = null)),
+        _buildResponsiveUploadTile('Surat Izin Orangtua Bermaterai (PDF)', 'Surat Izin Orangtua', _fileSuratIzin, () async { final f = await _pickDocumentFile(isImageOnly: false); if (f != null) setState(() => _fileSuratIzin = f); }, () => setState(() => _fileSuratIzin = null)),
+        _buildResponsiveUploadTile('Pas Foto 3x4 (Format JPG/JPEG/PNG)', 'Pas Foto', _fileFoto, () async { final f = await _pickDocumentFile(isImageOnly: true); if (f != null) setState(() => _fileFoto = f); }, () => setState(() => _fileFoto = null)),
       ],
     );
   }
@@ -519,27 +635,43 @@ class _FormulirPageState extends State<FormulirPage> {
     );
   }
 
-  Widget _buildResponsiveUploadTile(String title, PlatformFile? file, bool isExistInServer, VoidCallback onPick, VoidCallback onDelete) {
+  Widget _buildResponsiveUploadTile(String title, String typeKey, PlatformFile? file, VoidCallback onPick, VoidCallback onDelete) {
     bool isUploadedNow = file != null;
-    bool showSuccess = isUploadedNow || isExistInServer;
+    String status = _berkasStatuses[typeKey] ?? '';
+    bool isExistInServer = _uploadedBerkasTypes.contains(typeKey);
+    bool isRejected = status == 'ditolak';
     
-    String subtitleText = 'Belum ada file dipilih';
+    bool showSuccess = isUploadedNow || (isExistInServer && !isRejected);
+    
+   String subtitleText = 'Belum ada file dipilih';
     if (isUploadedNow) {
       subtitleText = file.name;
-    } else if (isExistInServer) {
-      subtitleText = '✓ Aman (Sudah tersimpan di server pesantren)';
+    } else if (isExistInServer && !isRejected) {
+      // MEMANUSIAKAN: Menghapus kata "server pesantren" bray
+      subtitleText = '✓ Aman (Dokumen ini sudah tersimpan dan valid)';
+    } else if (isRejected && !isUploadedNow) {
+      // FIX UI: Tampilkan pesan merah error penolakan beserta catatan revisi dari panitia bray!
+      subtitleText = '❌ REVISI PANITIA: ${_berkasNotes[typeKey] ?? "Berkas ditolak."}';
     }
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: Colors.grey.shade50, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
+      decoration: BoxDecoration(
+        color: isRejected && !isUploadedNow ? Colors.red.shade50 : Colors.grey.shade50, 
+        borderRadius: BorderRadius.circular(8), 
+        border: Border.all(color: isRejected && !isUploadedNow ? Colors.red.shade200 : Colors.grey.shade200)
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           bool smallCard = constraints.maxWidth < 450;
           Widget fileInfo = Row(
             children: [
-              Icon(showSuccess ? Icons.check_circle : Icons.cloud_upload_outlined, color: showSuccess ? Colors.green : Colors.grey, size: 22),
+              Icon(
+                showSuccess ? Icons.check_circle : (isRejected ? Icons.cancel : Icons.cloud_upload_outlined), 
+                color: showSuccess ? Colors.green : (isRejected ? Colors.red.shade700 : Colors.grey), 
+                size: 22
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -547,7 +679,12 @@ class _FormulirPageState extends State<FormulirPage> {
                   children: [
                     Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.black87)),
                     const SizedBox(height: 2),
-                    Text(subtitleText, style: TextStyle(color: showSuccess ? Colors.green.shade700 : Colors.black45, fontSize: 11), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(
+                      subtitleText, 
+                      style: TextStyle(color: showSuccess ? Colors.green.shade700 : (isRejected ? Colors.red.shade900 : Colors.black45), fontSize: 11, fontWeight: isRejected ? FontWeight.w500 : FontWeight.normal), 
+                      maxLines: 2, 
+                      overflow: TextOverflow.ellipsis
+                    ),
                   ],
                 ),
               ),
@@ -558,8 +695,14 @@ class _FormulirPageState extends State<FormulirPage> {
             height: 36,
             child: OutlinedButton(
               onPressed: isUploadedNow ? onDelete : onPick,
-              style: OutlinedButton.styleFrom(side: BorderSide(color: Colors.green.shade700), padding: const EdgeInsets.symmetric(horizontal: 16)),
-              child: Text(isUploadedNow ? 'Hapus' : (isExistInServer ? 'Ganti File' : 'Pilih File'), style: TextStyle(color: isUploadedNow ? Colors.red : Colors.green, fontSize: 12, fontWeight: FontWeight.bold)),
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: isRejected && !isUploadedNow ? Colors.red.shade700 : Colors.green.shade700), 
+                padding: const EdgeInsets.symmetric(horizontal: 16)
+              ),
+              child: Text(
+                isUploadedNow ? 'Hapus' : (isExistInServer && !isRejected ? 'Ganti File' : 'Pilih File'), 
+                style: TextStyle(color: isUploadedNow ? Colors.red : (isRejected ? Colors.red.shade700 : Colors.green), fontSize: 12, fontWeight: FontWeight.bold)
+              ),
             ),
           );
 

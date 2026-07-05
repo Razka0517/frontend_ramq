@@ -6,7 +6,7 @@ import '../../features/pendaftaran/data/models/mahasantri_model.dart';
 class ApiService {
   final Dio _dio = Dio(
     BaseOptions(
-      baseUrl: 'http://10.66.13.50:8000/api',
+      baseUrl: 'http://192.168.1.8:8000/api',
       connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 10),
       headers: {'Accept': 'application/json'},

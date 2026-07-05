@@ -156,33 +156,34 @@ class _LoginPageState extends State<LoginPage> {
             width: double.infinity,
             height: 50,
             child: ElevatedButton(
-              onPressed: authProvider.isLoading 
-                ? null 
-                : () async {
-                    if (_formKey.currentState!.validate()) {
-                      bool success = await context.read<AuthProvider>().login(
-                        _emailController.text, 
-                        _passwordController.text
-                      );
-
-                      if (!mounted) return;
-
-                      if (success) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(backgroundColor: Colors.green, content: Text('Berhasil Masuk! Sesi Anda telah disimpan.')),
-                        );
-                        Navigator.pushAndRemoveUntil(
-                          context,
-                          MaterialPageRoute(builder: (context) => const DashboardPage()),
-                          (route) => false,
-                        );
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(backgroundColor: Colors.red, content: Text(authProvider.errorMessage ?? 'Login Gagal')),
-                        );
-                      }
-                    }
-                  },
+              onPressed: authProvider.isLoading
+                  ? null
+                  : () async {
+                     if (_formKey.currentState!.validate()) {
+                       bool success = await context.read<AuthProvider>().login(
+                         _emailController.text, 
+                         _passwordController.text
+                       );
+                       if (!mounted) return;
+                       if (success) {
+                         ScaffoldMessenger.of(context).showSnackBar(
+                           const SnackBar(backgroundColor: Colors.green, content: Text('Berhasil masuk! Selamat datang di Portal Penerimaan Ma\'had.')),
+                         );
+                         Navigator.pushAndRemoveUntil(
+                           context,
+                           MaterialPageRoute(builder: (context) => const DashboardPage()),
+                           (route) => false,
+                         );
+                       } else {
+                         // MEMANUSIAKAN: Pesan error masuk yang ramah bray
+                         String friendlyMessage = authProvider.errorMessage ?? 'Gagal masuk. Periksa kembali email dan kata sandi Anda.';
+                         
+                         ScaffoldMessenger.of(context).showSnackBar(
+                           SnackBar(backgroundColor: Colors.red, content: Text(friendlyMessage)),
+                         );
+                       }
+                     }
+                   },
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.green.shade700,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

@@ -207,29 +207,33 @@ class _RegisterPageState extends State<RegisterPage> {
             width: double.infinity,
             height: 50,
             child: ElevatedButton(
-              onPressed: authProvider.isLoading 
-                ? null 
-                : () async {
-                    if (_formKey.currentState!.validate()) {
-                      bool success = await context.read<AuthProvider>().register(
-                        _nameController.text,
-                        _emailController.text,
-                        _passwordController.text,
-                      );
-
-                      if (!mounted) return;
-
-                      if (success) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(backgroundColor: Colors.green, content: Text('Akun Berhasil Dibuat! Silakan login.')),
-                        );
-                        Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const LoginPage()));
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(backgroundColor: Colors.red, content: Text(authProvider.errorMessage ?? 'Registrasi Gagal')),
-                        );
-                      }
-                    }
+              onPressed: authProvider.isLoading
+                  ? null
+                  : () async {
+                     if (_formKey.currentState!.validate()) {
+                       bool success = await context.read<AuthProvider>().register(
+                         _nameController.text,
+                         _emailController.text,
+                         _passwordController.text,
+                       );
+                       if (!mounted) return;
+                       if (success) {
+                         ScaffoldMessenger.of(context).showSnackBar(
+                           const SnackBar(backgroundColor: Colors.green, content: Text('Akun berhasil dibuat! Silakan masuk menggunakan email Anda.')),
+                         );
+                         Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const LoginPage()));
+                       } else {
+                         // MEMANUSIAKAN: Memfilter error jika ada kendala server/validasi tanpa raw error text bray
+                         String friendlyMessage = authProvider.errorMessage ?? 'Pendaftaran gagal. Silakan coba beberapa saat lagi.';
+                         if (friendlyMessage.contains('taken')) {
+                           friendlyMessage = 'Alamat email sudah terdaftar di sistem Ma\'had.';
+                         }
+                         
+                         ScaffoldMessenger.of(context).showSnackBar(
+                           SnackBar(backgroundColor: Colors.red, content: Text(friendlyMessage)),
+                         );
+                       }
+                     }
                   },
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.green.shade700,
