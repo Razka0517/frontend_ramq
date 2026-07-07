@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "836437187826",
+    "project_id": "pmb-ramq",
+    "storage_bucket": "pmb-ramq.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:836437187826:android:f110d21aff9b671c1bc46b",
+        "android_client_info": {
+          "package_name": "com.pmb.ramq"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBt4O1zPE87KaREIoLLEfw-IJKLYBwHjrk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

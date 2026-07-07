@@ -6,6 +6,8 @@ import '../../../core/network/api_service.dart';
 import '../../landing/presentation/pages/landing_page.dart';
 import 'formulir_page.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -17,6 +19,45 @@ class DashboardPage extends StatefulWidget {
 class _DashboardPageState extends State<DashboardPage> {
   final ApiService _apiService = ApiService();
 
+  @override
+  void initState() {
+    super.initState();
+    
+    // Ambil FCM Token bray (opsional, jika sewaktu-waktu mau dikirim personal via Laravel)
+    FirebaseMessaging.instance.getToken().then((token) {
+      print("FCM Token Mahasantri: $token");
+    });
+
+    // LISTENER FOREGROUND: Menangkap pesan masuk ketika aplikasi LAGI DIBUKA bray!
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      RemoteNotification? notification = message.notification;
+      if (notification != null) {
+        // 1. Munculkan snackbar pemberitahuan ramah bray
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.green.shade700,
+            duration: const Duration(seconds: 5),
+            content: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  notification.title ?? 'Informasi Baru bray', 
+                  style: const TextStyle(fontWeight: FontWeight.bold)
+                ),
+                const SizedBox(height: 2),
+                Text(notification.body ?? ''),
+              ],
+            ),
+          ),
+        );
+
+        // 2. TRICK JITU: Langsung panggil setState untuk otomatis merefresh dashboard
+        // Jadi mahasantri gak perlu pull-to-refresh lagi bray, datanya langsung terupdate otomatis!
+        setState(() {});
+      }
+    });
+  }
   @override
   Widget build(BuildContext context) {
     bool isMobile = MediaQuery.of(context).size.width < 900;
@@ -483,19 +524,31 @@ class _DashboardPageState extends State<DashboardPage> {
                     const SizedBox(height: 16),
                     
                     // FIX FILTER: Tombol unduh PDF hanya dirender jika fileUrl dari Laravel tersedia bray!
-                    if (hasil.fileUrl != null && hasil.fileUrl!.isNotEmpty) ...[
+                   if (hasil.fileUrl != null && hasil.fileUrl!.isNotEmpty) ...[
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton.icon(
                           onPressed: () async {
-                            final Uri url = Uri.parse(hasil.fileUrl!);
-                            if (await canLaunchUrl(url)) {
-                              await launchUrl(url, mode: LaunchMode.externalApplication);
+                            // TENTUKAN CELAH: Jika URL mengandung tanda belum terbit atau response JSON dari Laravel bray
+                            // Sesuai respons API kamu yang ngasih tahu belum diterbitkan bray
+                            if (hasil.fileUrl!.contains('belum_diterbitkan') || 
+                                hasil.fileUrl!.endsWith('.json') || 
+                                hasil.fileUrl! == "#") {
+                              
+                              // LANGSUNG MUNCULIN MODAL DI DALAM APLIKASI BRAY!
+                              _showBelumDiterbitkanModal(context);
+                              
                             } else {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Gagal membuka PDF. Pastikan browser terinstal.')),
-                                );
+                              // Jika URL-nya valid beneran PDF asli, baru gasspol lempar ke browser bray
+                              final Uri url = Uri.parse(hasil.fileUrl!);
+                              if (await canLaunchUrl(url)) {
+                                await launchUrl(url, mode: LaunchMode.externalApplication);
+                              } else {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('Gagal membuka PDF. Pastikan browser terinstal.')),
+                                  );
+                                }
                               }
                             }
                           },
@@ -637,6 +690,57 @@ class _DashboardPageState extends State<DashboardPage> {
           ),
         )
       ],
+    );
+  }
+  // Fungsi pemanggil modal dialog kustom ramah lingkungan bray
+  void _showBelumDiterbitkanModal(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20.0)),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircleAvatar(
+                  radius: 32,
+                  backgroundColor: Colors.amber.shade50,
+                  child: Icon(Icons.picture_as_pdf_outlined, color: Colors.amber.shade700, size: 36),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Surat Sedang Diproses',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Surat Keputusan (SK) kelulusan digital Anda sedang dalam proses tanda tangan elektronik oleh Ketua Panitia Ma\'had.\n\nSilakan cek kembali dasbor Anda secara berkala beberapa saat lagi ya bray!',
+                  style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.5),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green.shade700,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    child: const Text('Siap, Paham bray!', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

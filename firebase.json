@@ -1,0 +1,36 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "pmb-ramq",
+          "appId": "1:836437187826:android:f110d21aff9b671c1bc46b",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "pmb-ramq",
+          "configurations": {
+            "android": "1:836437187826:android:f110d21aff9b671c1bc46b",
+            "web": "1:836437187826:web:f9b67c50f5359e421bc46b"
+          }
+        }
+      }
+    }
+  },
+  "hosting": {
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  }
+}
